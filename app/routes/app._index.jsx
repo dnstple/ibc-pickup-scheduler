@@ -753,6 +753,19 @@ function DeliveryTab({
     });
   };
 
+  /* THE NON-PERISHABLE LIST: the cake row's mirror, for everything else.
+     Unset means every day open (normalizeDelivery does the same). */
+  const normalClosed = new Set((d.nonperishable_closed_weekdays ?? []).map(Number));
+
+  const toggleNormalWeekday = (index, open) => {
+    const next = new Set(normalClosed);
+    if (open) next.delete(index);
+    else next.add(index);
+    updateDelivery({
+      nonperishable_closed_weekdays: [...next].sort((a, b) => a - b),
+    });
+  };
+
   /* THE EARLIEST DATE THESE RULES WOULD OFFER RIGHT NOW, from the same
      function the basket's rule mirrors, so what is shown is what a customer
      gets. nowMinutes is included because the cut-off is a time-of-day rule —
@@ -928,7 +941,7 @@ function DeliveryTab({
                   A day unticked above cannot be ticked here, because nothing at all
                   is delivered that day. A product counts as perishable when it
                   carries the metafield{" "}
-                  <Text as="span" fontWeight="semibold">custom.ibc_perishable</Text> set
+                  <Text as="span" fontWeight="semibold">custom.perishable</Text> set
                   to true.
                 </Text>
                 <InlineStack gap="400" wrap>
@@ -946,6 +959,42 @@ function DeliveryTab({
                 {errors["delivery.perishable_closed_weekdays"] && (
                   <Text as="p" tone="critical">
                     {errors["delivery.perishable_closed_weekdays"]}
+                  </Text>
+                )}
+              </BlockStack>
+
+              <Divider />
+
+              <BlockStack gap="200">
+                <Text as="h3" variant="headingSm">
+                  Days a normal order can arrive
+                </Text>
+                <Text as="p" tone="subdued">
+                  The same as the cake row, for everything that isn&apos;t perishable
+                  &mdash; chocolate, spreads, gifts. Untick a day and normal orders
+                  can no longer choose it, while cakes follow their own row above.
+                  For example, untick Monday if nothing is posted on a Sunday, so
+                  nothing can arrive on a Monday.
+                </Text>
+                <Text as="p" tone="subdued">
+                  A day unticked in Days couriers deliver cannot be ticked here.
+                  Same-day courier and collection are not affected.
+                </Text>
+                <InlineStack gap="400" wrap>
+                  {WEEKDAY_INDEX_LABELS.map((label, index) => (
+                    <Checkbox
+                      key={`normal-${label}`}
+                      label={label}
+                      checked={!normalClosed.has(index) && !closed.has(index)}
+                      onChange={(v) => toggleNormalWeekday(index, v)}
+                      disabled={d.enabled === false || closed.has(index)}
+                      helpText={closed.has(index) ? "Closed for everything" : undefined}
+                    />
+                  ))}
+                </InlineStack>
+                {errors["delivery.nonperishable_closed_weekdays"] && (
+                  <Text as="p" tone="critical">
+                    {errors["delivery.nonperishable_closed_weekdays"]}
                   </Text>
                 )}
               </BlockStack>

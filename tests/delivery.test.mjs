@@ -350,3 +350,39 @@ test("the summary stays silent when cakes are no more restricted than anything e
   const text = summarizeDelivery({ ...liveDelivery, closed_weekdays: [0, 1] });
   assert.doesNotMatch(text, /Perishable items/);
 });
+
+// ---- Days a normal order can arrive (nonperishable_closed_weekdays) ----
+
+test("normal-order days default to every day open", () => {
+  assert.deepEqual(normalizeDelivery({}).nonperishable_closed_weekdays, []);
+  assert.deepEqual(normalizeDelivery({ nonperishable_closed_weekdays: null }).nonperishable_closed_weekdays, []);
+});
+
+test("normal-order days are cleaned like the other lists", () => {
+  assert.deepEqual(
+    normalizeDelivery({ nonperishable_closed_weekdays: "1, 1, 9, 3" }).nonperishable_closed_weekdays,
+    [1, 3]
+  );
+});
+
+test("unticking Monday for normal orders moves the earliest date past Monday", () => {
+  // Sunday 6 Dec 2026, lead 1: Monday 7 Dec unless Monday is closed to normal orders.
+  const base = { ...DEFAULT_DELIVERY, closed_weekdays: [], lead_days: 1, cutoff_enabled: false };
+  assert.equal(earliestDeliveryDate(normalizeDelivery(base), "2026-12-06"), "2026-12-07");
+  assert.equal(
+    earliestDeliveryDate(normalizeDelivery({ ...base, nonperishable_closed_weekdays: [1] }), "2026-12-06"),
+    "2026-12-08"
+  );
+});
+
+test("normal-order row cannot close every day between it and the courier row", () => {
+  const errors = validateDelivery(
+    normalizeDelivery({ closed_weekdays: [0, 1, 2], nonperishable_closed_weekdays: [3, 4, 5, 6] })
+  );
+  assert.ok(errors["delivery.nonperishable_closed_weekdays"]);
+});
+
+test("summary names the days only normal orders lose", () => {
+  const text = summarizeDelivery({ ...DEFAULT_DELIVERY, dated_enabled: true, closed_weekdays: [0], nonperishable_closed_weekdays: [0, 1] });
+  assert.match(text, /Normal \(non-cake\) orders also cannot arrive on Monday/);
+});

@@ -49,6 +49,18 @@ export const DEFAULT_DELIVERY = {
   // keep its cakes exactly as restricted as they were, and the only value that
   // guarantees that is the one it already had. See the note there.
   perishable_closed_weekdays: null,
+  // Weekdays a NON-perishable order (chocolate, spreads, anything that isn't
+  // a cake) additionally cannot arrive on, same indices. Added to
+  // closed_weekdays, never instead of it -- the mirror of the cake row.
+  //
+  // Why it exists: couriers deliver on a Monday, but nothing is posted on a
+  // Sunday, so a Monday arrival would mean a parcel sitting in the network
+  // all weekend. Untick Monday here to stop normal orders choosing it while
+  // the same-day courier and collection are untouched.
+  //
+  // Defaults to [] (every day open), so a shop that never saves it keeps
+  // exactly the behaviour it had.
+  nonperishable_closed_weekdays: [],
   // Orders placed after this local time count from the next day.
   cutoff_enabled: false,
   cutoff_time: "14:00",
@@ -122,6 +134,19 @@ export function normalizeDelivery(raw) {
     ),
   ].sort((a, b) => a - b);
 
+  // NON-PERISHABLE DAYS: unset means none (every day open), unlike the cake
+  // list, because no shop restricted chocolate separately before this key.
+  let nDays = d.nonperishable_closed_weekdays;
+  if (typeof nDays === "string") nDays = nDays.split(",");
+  if (!Array.isArray(nDays)) nDays = [];
+  d.nonperishable_closed_weekdays = [
+    ...new Set(
+      nDays
+        .map((v) => Number(String(v).trim()))
+        .filter((v) => Number.isInteger(v) && v >= 0 && v <= 6)
+    ),
+  ].sort((a, b) => a - b);
+
   d.blackout_dates = Array.isArray(d.blackout_dates) ? d.blackout_dates : [];
   d.sameday = normalizeSameday(d.sameday);
   d.booking = normalizeBooking(d.booking);
@@ -170,6 +195,16 @@ export function validateDelivery(d) {
     errors["delivery.perishable_closed_weekdays"] =
       "Between the two rows there is no day left open for a perishable item. " +
       "Tick a day here, or open one in the row above.";
+  }
+
+  const normalUnion = new Set([
+    ...d.closed_weekdays.map(Number),
+    ...d.nonperishable_closed_weekdays.map(Number),
+  ]);
+  if (normalUnion.size >= 7) {
+    errors["delivery.nonperishable_closed_weekdays"] =
+      "Between this row and Days couriers deliver there is no day left open for " +
+      "a normal order. Tick a day here, or open one in the courier row.";
   }
 
   if (d.cutoff_enabled && timeToMinutes(d.cutoff_time) === null) {
@@ -244,7 +279,11 @@ function hasAnyOpenDay(d) {
  * @param {number|null} nowMinutes minutes past local midnight, for the cut-off
  */
 export function earliestDeliveryDate(d, todayStr, nowMinutes = null) {
-  const closed = new Set(d.closed_weekdays.map(Number));
+  // The preview answers for a NORMAL order, so its own closed days count too.
+  const closed = new Set([
+    ...d.closed_weekdays.map(Number),
+    ...(d.nonperishable_closed_weekdays || []).map(Number),
+  ]);
   const blacked = new Set(d.blackout_dates.map((b) => b.date));
 
   let cursor = todayStr;
@@ -304,6 +343,13 @@ export function summarizeDelivery(rawDelivery, todayStr = null, nowMinutes = nul
       .filter((i) => !d.closed_weekdays.includes(i))
       .map((i) => WEEKDAY_INDEX_LABELS[i])
       .filter(Boolean);
+    const normalOnly = (d.nonperishable_closed_weekdays || [])
+      .filter((i) => !d.closed_weekdays.includes(i))
+      .map((i) => WEEKDAY_INDEX_LABELS[i])
+      .filter(Boolean);
+    if (normalOnly.length > 0) {
+      text += ` Normal (non-cake) orders also cannot arrive on ${normalOnly.join(", ")}.`;
+    }
     if (perishableOnly.length > 0) {
       text += ` Perishable items also cannot arrive on ${perishableOnly.join(", ")}.`;
     }
