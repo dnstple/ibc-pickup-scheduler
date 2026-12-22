@@ -2,7 +2,7 @@
 
 name = "Pickup Scheduler"
 handle = "pickup-scheduler-settings"
-application_url = "https://ibc-pickup-scheduler.vercel.app"
+application_url = "https://ibc-pickup.vercel.app"
 embedded = true
 client_id = "97c44561f62e59f3612192b5d5c96d48"
 
@@ -42,7 +42,7 @@ client_id = "97c44561f62e59f3612192b5d5c96d48"
 scopes = "read_products,read_inventory,read_orders,read_merchant_managed_fulfillment_orders,write_merchant_managed_fulfillment_orders,write_orders,write_fulfillments,write_delivery_customizations,write_validations"
 
 [auth]
-redirect_urls = [ "https://ibc-pickup-scheduler.vercel.app/auth/callback" ]
+redirect_urls = [ "https://ibc-pickup.vercel.app/auth/callback" ]
 
 [webhooks]
 api_version = "2026-10"
@@ -63,7 +63,7 @@ api_version = "2026-10"
   topics = [ "orders/paid" ]
 
 [app_proxy]
-url = "https://ibc-pickup-scheduler.vercel.app/proxy"
+url = "https://ibc-pickup.vercel.app/proxy"
 prefix = "apps"
 subpath = "ibc-pickup"
 

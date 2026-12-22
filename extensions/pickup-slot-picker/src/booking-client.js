@@ -4,7 +4,7 @@
 // shopify global) so it can be unit-tested under Node without a browser or a
 // live checkout.
 
-export const APP_ORIGIN = 'https://ibc-pickup-scheduler.vercel.app';
+export const APP_ORIGIN = 'https://ibc-pickup.vercel.app';
 
 /**
  * Where the order ID lives, in preference order.
